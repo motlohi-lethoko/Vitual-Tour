@@ -1,0 +1,14 @@
+{
+  "name": "360° Unity Flyover",
+  "description": "A unity webgl fly over 360 degrees video experience with administrative command nodes and interactive navigation.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "VR/3D Visualization",
+    "AI Tour Guide",
+    "Admin Dashboard",
+    "Payment Processing"
+  ]
+}

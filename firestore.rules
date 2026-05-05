@@ -1,0 +1,163 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // 0. Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.email == 'motlohilethoko@gmail.com' ||
+        request.auth.token.email == 'metaversetour2025@gmail.com' ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin')
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Validation Helpers ---
+    
+    function isValidUserProfile(data) {
+      return data.email is string &&
+             data.role in ['user', 'admin'] &&
+             data.subscriptionLevel in ['free', 'premium'] &&
+             (data.keys().hasAny(['displayName']) == false || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (data.keys().hasAny(['photoURL']) == false || (data.photoURL is string && data.photoURL.size() <= 1000000)) &&
+             (data.keys().hasAny(['xp']) == false || (data.xp is int && data.xp >= 0)) &&
+             (data.keys().hasAny(['level']) == false || (data.level is int && data.level >= 1)) &&
+             (data.keys().hasAny(['completedQuests']) == false || (data.completedQuests is list));
+    }
+
+    function isValidQuest(data) {
+      return data.keys().hasAll(['title', 'xpReward', 'type']) &&
+             data.title is string && data.title.size() <= 200 &&
+             data.xpReward is int && data.xpReward >= 0 &&
+             data.type in ['visit', 'chat', 'secret'];
+    }
+
+    function isValidExperience(data) {
+      return data.keys().hasAll(['title', 'unityUrl', 'levelRequired']) &&
+             data.title is string && data.title.size() <= 100 &&
+             data.unityUrl is string && data.unityUrl.size() <= 1000 &&
+             data.levelRequired in ['free', 'premium'];
+    }
+
+    function isValidSystemConfig(data) {
+      return (data.keys().hasAny(['heroUnityConfig']) == false || (
+        data.heroUnityConfig.keys().hasAll(['title', 'description', 'isLocked']) &&
+        data.heroUnityConfig.title is string &&
+        data.heroUnityConfig.description is string &&
+        data.heroUnityConfig.isLocked is bool &&
+        (data.heroUnityConfig.keys().hasAny(['loaderUrl']) == false || (data.heroUnityConfig.loaderUrl is string)) &&
+        (data.heroUnityConfig.keys().hasAny(['dataUrl']) == false || (data.heroUnityConfig.dataUrl is string)) &&
+        (data.heroUnityConfig.keys().hasAny(['frameworkUrl']) == false || (data.heroUnityConfig.frameworkUrl is string)) &&
+        (data.heroUnityConfig.keys().hasAny(['codeUrl']) == false || (data.heroUnityConfig.codeUrl is string))
+      ));
+    }
+
+    // --- Rules ---
+
+    // Users
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      
+      allow create: if isOwner(userId);
+      
+      allow update: if isOwner(userId) && (
+        // Allow updating demographics and progress stats
+        incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'photoURL', 'preferredLocations', 
+            'updatedAt', 'xp', 'level', 'completedQuests'
+        ])
+      ) || isAdmin();
+    }
+
+    // Quests
+    match /quests/{questId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Experiences
+    match /experiences/{experienceId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+      
+      // Reviews subcollection
+      match /reviews/{reviewId} {
+        allow read: if isSignedIn();
+        allow create: if isVerified();
+        allow delete: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      }
+    }
+
+    // Config (System settings)
+    match /config/{configId} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin() && isValidSystemConfig(incoming());
+    }
+
+    // Test Collection (for diagnostics)
+    match /test/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // Feedback (Global)
+    match /feedback/{feedbackId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create: if isSignedIn(); 
+      allow update: if isSignedIn() && (isAdmin() || (existing().userId == request.auth.uid));
+      allow delete: if isSignedIn() && (isAdmin() || (existing().userId == request.auth.uid));
+    }
+
+    // Payments (Admin only restricted)
+    match /payments/{paymentId} {
+      allow read: if isAdmin();
+      allow create: if false; // Only via backend functions or admin
+      allow write: if isAdmin();
+    }
+
+    // Bookings
+    match /bookings/{bookingId} {
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow get: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && incoming().userId == request.auth.uid;
+      allow update: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // Unity Build Library
+    match /builds/{buildId} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if isAdmin();
+    }
+  }
+}

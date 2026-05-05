@@ -1,0 +1,145 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Stores user account details and permissions.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "subscriptionLevel": { "type": "string", "enum": ["free", "premium"] },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "completedQuests": { "type": "array", "items": { "type": "string" } },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "preferredLocations": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["email", "role", "subscriptionLevel"]
+    },
+    "Quest": {
+      "title": "Quest",
+      "description": "A challenge for users to complete in the metaverse.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "xpReward": { "type": "integer" },
+        "targetExperienceId": { "type": "string" },
+        "type": { "type": "string", "enum": ["visit", "chat", "secret"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "xpReward", "type"]
+    },
+    "Experience": {
+      "title": "Experience",
+      "description": "Metadata for a VR experience.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "unityUrl": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "levelRequired": { "type": "string", "enum": ["free", "premium"] },
+        "uploadedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "unityUrl", "levelRequired"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User ratings and comments for an experience.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "experienceId": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "experienceId", "rating"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment records for subscriptions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderId": { "type": "string" },
+        "amount": { "type": "number" },
+        "status": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderId", "amount", "status"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "User reservations for immersive tours.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "experienceId": { "type": "string" },
+        "experienceTitle": { "type": "string" },
+        "scheduledAt": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "experienceId", "scheduledAt", "status", "createdAt"]
+    },
+    "SystemConfig": {
+      "title": "System Configuration",
+      "description": "Global settings for the platform.",
+      "type": "object",
+      "properties": {
+        "heroUnityConfig": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string" },
+            "description": { "type": "string" },
+            "loaderUrl": { "type": "string" },
+            "dataUrl": { "type": "string" },
+            "frameworkUrl": { "type": "string" },
+            "codeUrl": { "type": "string" },
+            "isLocked": { "type": "boolean" }
+          }
+        },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/config/system": {
+      "schema": "SystemConfig",
+      "description": "Global application settings and hero simulation configuration."
+    },
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profiles root collection."
+    },
+    "/experiences/{experienceId}": {
+      "schema": "Experience",
+      "description": "VR experiences list."
+    },
+    "/experiences/{experienceId}/reviews/{reviewId}": {
+      "schema": "Review",
+      "description": "Reviews for a specific experience."
+    },
+    "/feedback/{feedbackId}": {
+      "schema": "Review",
+       "description": "General platform feedback and reviews."
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Global payment logs for admins."
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "User Reservations for tours."
+    },
+    "/quests/{questId}": {
+      "schema": "Quest",
+      "description": "Global challenges for all users."
+    }
+  }
+}
