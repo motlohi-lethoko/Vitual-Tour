@@ -43,6 +43,7 @@ let DefaultIcon = L.icon({
 L.Marker.prototype.options.icon = DefaultIcon;
 import { doc, onSnapshot } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "../lib/firebase";
+import { logUserActivity, UserAction } from "../lib/activityTracker";
 import UnitySimulation from "../components/UnitySimulation";
 
 function MapController({ zoom, panDelta, onPanComplete }: { zoom: number, panDelta: { x: number, y: number } | null, onPanComplete: () => void }) {
@@ -118,6 +119,7 @@ export default function VirtualTour() {
             }, 6000); // 6 seconds per stage
         } else if (ascentActive && ascentStep === ascentStages.length - 1) {
             // Completed
+            logUserActivity(UserAction.ASCENT_COMPLETE, "Thaba-Bosiu_Alpha", { peak: ascentStages[ascentStep].name });
             setTimeout(() => setAscentActive(false), 10000);
         }
         return () => clearTimeout(timer);
@@ -143,6 +145,8 @@ export default function VirtualTour() {
     }, [ascentActive, ascentStep]);
 
     useEffect(() => {
+        logUserActivity(UserAction.SECTOR_ENTER, "Thaba-Bosiu_Alpha");
+
         const configUnsub = onSnapshot(doc(db, "config", "system"), (snapshot) => {
             if (snapshot.exists()) {
                 setSystemConfig(snapshot.data());

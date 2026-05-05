@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { collection, onSnapshot, query, orderBy, doc, setDoc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { collection, onSnapshot, query, orderBy, doc, setDoc, serverTimestamp, updateDoc, limit } from "firebase/firestore";
 import { db, auth, handleFirestoreError, OperationType } from "../lib/firebase";
 import { Link } from "react-router-dom";
 import { motion } from "motion/react";
@@ -11,7 +11,8 @@ import FeedbackSection from "../components/layout/FeedbackSection";
 import BookingManager from "../components/BookingManager";
 import AIChatGuide from "../components/AIChatGuide";
 import UnitySimulation from "../components/UnitySimulation";
-
+import WelcomeNarrator from "../components/WelcomeNarrator";
+import { logUserActivity, UserAction } from "../lib/activityTracker";
 
 interface Experience {
   id: string;
@@ -33,10 +34,10 @@ export default function Dashboard() {
   const [quests, setQuests] = useState<any[]>([]);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [systemConfig, setSystemConfig] = useState<any>(null);
+  const [userActivities, setUserActivities] = useState<any[]>([]);
 
   useEffect(() => {
     // Experiences, Quests, User Profile listeners...
-    // [Keeping previous implementation but adding system config]
     const q = query(collection(db, "experiences"), orderBy("createdAt", "desc"));
     const unsub = onSnapshot(q, (snapshot) => {
       const exps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Experience));
@@ -61,6 +62,19 @@ export default function Dashboard() {
         handleFirestoreError(error, OperationType.GET, `users/${auth.currentUser?.uid}`);
     });
 
+    // Activities listener for tracking performance
+    const activitiesQ = query(
+        collection(db, `users/${auth.currentUser!.uid}/activities`),
+        orderBy("timestamp", "desc"),
+        limit(5)
+    );
+    const activitiesUnsub = onSnapshot(activitiesQ, (snapshot) => {
+        const aList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        setUserActivities(aList);
+    }, (error) => {
+        handleFirestoreError(error, OperationType.LIST, `users/${auth.currentUser?.uid}/activities`);
+    });
+
     // System Config listener
     const configUnsub = onSnapshot(doc(db, "config", "system"), (snapshot) => {
         if (snapshot.exists()) {
@@ -72,7 +86,7 @@ export default function Dashboard() {
         setLoading(false);
     });
 
-    return () => { unsub(); questsUnsub(); userUnsub(); configUnsub(); };
+    return () => { unsub(); questsUnsub(); userUnsub(); configUnsub(); activitiesUnsub(); };
   }, []);
 
   const handlePayPalSuccess = async (details: any) => {
@@ -473,33 +487,35 @@ export default function Dashboard() {
             <div className="hud-glass p-8 border-white/5 relative bg-[#050505] group/logs min-h-[260px]">
                <div className="flex justify-between items-center mb-8">
                   <h3 className="text-[10px] font-mono font-bold text-cyan-400 uppercase tracking-[0.4em] flex items-center gap-3">
-                      <Activity size={12} className="group-hover/logs:animate-pulse" /> Connection_Logs
+                      <Activity size={12} className="group-hover/logs:animate-pulse" /> Performance_History
                   </h3>
                   <div className="flex gap-1.5">
                       {[1,2,3].map(i => <div key={i} className={`w-1 h-3 ${i === 1 ? 'bg-cyan-500' : 'bg-white/10'}`}></div>)}
                   </div>
               </div>
               <div className="space-y-5">
-                 {[
-                   { user: "Tubo_04", action: "Accessed Thaba Bosiu", time: "2m ago", status: "STABLE" },
-                   { user: "Tour-Guide_AI", action: "Seeding Maluti Points", time: "5m ago", status: "SYNCING" },
-                   { user: "Guest_883", action: "Linked to Katse Dam", time: "12m ago", status: "IDLE" },
-                 ].map((log, i) => (
-                    <motion.div 
-                      key={i} 
-                      whileHover={{ x: 5 }}
-                      className="flex flex-col gap-1 border-l border-white/10 pl-4 py-1 hover:border-cyan-500/50 transition-colors cursor-crosshair group/item"
-                    >
-                       <div className="flex justify-between items-center text-[10px]">
-                          <span className="text-white font-bold font-mono group-hover/item:text-cyan-400">{log.user}</span>
-                          <span className="text-[8px] text-slate-600 font-mono italic">{log.status} // {log.time}</span>
-                       </div>
-                       <span className="text-[9px] text-slate-500 uppercase tracking-widest font-mono truncate">{log.action}</span>
-                    </motion.div>
-                 ))}
+                 {userActivities.length === 0 ? (
+                    <p className="text-[10px] font-mono text-slate-600 italic">No historical activities decrypted yet...</p>
+                 ) : (
+                    userActivities.map((log: any, i) => (
+                        <motion.div 
+                          key={log.id || i} 
+                          whileHover={{ x: 5 }}
+                          className="flex flex-col gap-1 border-l border-white/10 pl-4 py-1 hover:border-cyan-500/50 transition-colors cursor-crosshair group/item"
+                        >
+                           <div className="flex justify-between items-center text-[10px]">
+                              <span className="text-white font-bold font-mono group-hover/item:text-cyan-400">{log.action.replace('_', ' ')}</span>
+                              <span className="text-[8px] text-slate-600 font-mono italic">
+                                {log.timestamp?.toDate ? new Date(log.timestamp.toDate()).toLocaleTimeString() : 'Recent'}
+                              </span>
+                           </div>
+                           <span className="text-[9px] text-slate-500 uppercase tracking-widest font-mono truncate">{log.sector}</span>
+                        </motion.div>
+                    ))
+                 )}
               </div>
               <div className="mt-8 pt-6 border-t border-white/5 flex justify-between items-center">
-                 <span className="text-[8px] font-mono text-cyan-500 animate-pulse uppercase tracking-[0.3em]">Streaming_Live_Data</span>
+                 <span className="text-[8px] font-mono text-cyan-500 animate-pulse uppercase tracking-[0.3em]">Streaming_AI_Intelligence</span>
                  <div className="flex gap-2">
                       <div className="w-1.5 h-1.5 bg-cyan-500/20"></div>
                       <div className="w-1.5 h-1.5 bg-cyan-500/50 animate-bounce"></div>
@@ -679,6 +695,7 @@ export default function Dashboard() {
       />
 
       <AIChatGuide userDisplayName={userProfile?.displayName} />
+      <WelcomeNarrator userDisplayName={userProfile?.displayName} />
     </div>
     </PayPalScriptProvider>
   );

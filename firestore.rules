@@ -81,6 +81,14 @@ service cloud.firestore {
       ));
     }
 
+    function isValidUserActivity(data) {
+      return data.keys().hasAll(['userId', 'action', 'timestamp']) &&
+             data.userId == request.auth.uid &&
+             data.action is string &&
+             (data.keys().hasAny(['sector']) == false || data.sector is string) &&
+             (data.keys().hasAny(['metadata']) == false || data.metadata is map);
+    }
+
     // --- Rules ---
 
     // Users
@@ -97,6 +105,14 @@ service cloud.firestore {
             'updatedAt', 'xp', 'level', 'completedQuests'
         ])
       ) || isAdmin();
+
+      // Activities subcollection
+      match /activities/{activityId} {
+        allow list: if isOwner(userId) || isAdmin();
+        allow get: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidUserActivity(incoming());
+        allow update, delete: if isAdmin();
+      }
     }
 
     // Quests

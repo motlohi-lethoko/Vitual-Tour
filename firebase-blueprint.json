@@ -87,6 +87,19 @@
       },
       "required": ["userId", "experienceId", "scheduledAt", "status", "createdAt"]
     },
+    "UserActivity": {
+      "title": "User Activity",
+      "description": "Logs of user interactions for personalization and intelligence.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string" },
+        "sector": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "metadata": { "type": "object" }
+      },
+      "required": ["userId", "action", "timestamp"]
+    },
     "SystemConfig": {
       "title": "System Configuration",
       "description": "Global settings for the platform.",
@@ -140,6 +153,10 @@
     "/quests/{questId}": {
       "schema": "Quest",
       "description": "Global challenges for all users."
+    },
+    "/users/{userId}/activities/{activityId}": {
+      "schema": "UserActivity",
+      "description": "Historical log of user performance and visited sectors."
     }
   }
 }
